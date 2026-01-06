@@ -7,10 +7,12 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.profiles import load_profile, save_profile
-from app.core.docx_parser import extract_plaintext_preview
 from app.core.formatter import clean_docx_with_profile
 from app.core.report import simple_report
 from app.ui.style_dialog import StyleDialog
+
+# HTML preview with ML labels
+from app.core.preview_html import build_preview_html
 
 
 class MainWindow(QMainWindow):
@@ -22,10 +24,10 @@ class MainWindow(QMainWindow):
         self.current_docx_path: str | None = None
         self.cleaned_docx_path: str | None = None
 
-        # Default preset list
+        # Presets (Custom only shown if exists; added automatically after saving)
         self.presets = [
             ("Default", "profiles/default.json"),
-            ("Custom", "profiles/custom.json"),  # may not exist yet
+            ("Custom", "profiles/custom.json"),
         ]
 
         self.profile_path = "profiles/default.json"
@@ -34,7 +36,6 @@ class MainWindow(QMainWindow):
         # -------- UI --------
         root = QWidget()
         self.setCentralWidget(root)
-
         main = QHBoxLayout(root)
 
         # Left panel
@@ -52,12 +53,12 @@ class MainWindow(QMainWindow):
 
         self.preset = QComboBox()
         for name, path in self.presets:
-            # Only add Custom if file exists
             if path == "profiles/custom.json":
                 try:
                     load_profile(path)
                     self.preset.addItem(name, path)
                 except Exception:
+                    # custom not available yet
                     continue
             else:
                 self.preset.addItem(name, path)
@@ -125,7 +126,14 @@ class MainWindow(QMainWindow):
         self.btn_export.setEnabled(False)
 
         self.lbl_file.setText(path)
-        self.before.setPlainText(extract_plaintext_preview(path))
+
+        # ML-labeled HTML preview
+        try:
+            self.before.setHtml(build_preview_html(path))
+        except Exception as e:
+            # fallback simple message
+            self.before.setPlainText(f"Preview failed:\n{e}")
+
         self.after.clear()
         self.rep.clear()
 
@@ -165,7 +173,12 @@ class MainWindow(QMainWindow):
             self.cleaned_docx_path = out_path
             self.btn_export.setEnabled(True)
 
-            self.after.setPlainText(extract_plaintext_preview(out_path))
+            # ML-labeled HTML preview (after cleaning)
+            try:
+                self.after.setHtml(build_preview_html(out_path))
+            except Exception as e:
+                self.after.setPlainText(f"Preview failed:\n{e}")
+
             self.rep.setPlainText(simple_report(self.current_docx_path, out_path))
         except Exception as e:
             QMessageBox.critical(self, "Clean failed", str(e))
