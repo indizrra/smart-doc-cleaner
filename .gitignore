@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual env
+.venv/
+
+# App cache/output
+.cache/
+*.log
+
+# VS Code
+.vscode/
